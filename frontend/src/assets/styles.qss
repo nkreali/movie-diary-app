@@ -1,0 +1,136 @@
+/* Главные цвета и базовые стили */
+QWidget {
+    background-color: #1E1F22;
+    color: #DBDEE1;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 14px;
+}
+
+/* Боковая панель (Sidebar) */
+#Sidebar {
+    background-color: #141517;
+    border-right: 1px solid #2B2D30;
+}
+
+#Sidebar QPushButton {
+    background-color: transparent;
+    color: #949BA4;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    text-align: left;
+    font-weight: 500;
+}
+
+#Sidebar QPushButton:hover {
+    background-color: #2B2D30;
+    color: #FFFFFF;
+}
+
+#Sidebar QPushButton:checked {
+    background-color: #5865F2;
+    color: #FFFFFF;
+    font-weight: bold;
+}
+
+/* Поля ввода */
+QLineEdit, QTextEdit, QDateEdit, QComboBox {
+    background-color: #2B2D30;
+    color: #FFFFFF;
+    border: 1px solid #3F4147;
+    border-radius: 6px;
+    padding: 8px 12px;
+}
+
+QLineEdit:focus, QTextEdit:focus, QComboBox:focus {
+    border: 1px solid #5865F2;
+}
+
+/* Кнопки действий */
+QPushButton {
+    background-color: #5865F2;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-weight: 600;
+}
+
+QPushButton:hover {
+    background-color: #4752C4;
+}
+
+QPushButton:pressed {
+    background-color: #3C45A5;
+}
+
+QPushButton#secondaryBtn {
+    background-color: #3F4147;
+    color: #FFFFFF;
+}
+
+QPushButton#secondaryBtn:hover {
+    background-color: #4E5058;
+}
+
+/* Опасная кнопка (Удаление) с яркой подсветкой */
+QPushButton#dangerBtn {
+    background-color: #DA373C;
+    color: #FFFFFF;
+}
+
+QPushButton#dangerBtn:hover {
+    background-color: #F23F43;
+}
+
+QPushButton#dangerBtn:pressed {
+    background-color: #A1282C;
+}
+
+/* Карточки контента */
+#MediaCard {
+    background-color: #2B2D30;
+    border-radius: 10px;
+    border: 1px solid #383A40;
+}
+
+#MediaCard:hover {
+    border: 1px solid #5865F2;
+}
+
+/* Скроллбар */
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+}
+
+QScrollBar::handle:vertical {
+    background: #3F4147;
+    border-radius: 4px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #5865F2;
+}
+
+/* Вкладки QTabWidget */
+QTabWidget::pane {
+    border: 1px solid #2B2D30;
+    border-radius: 8px;
+    background-color: #1E1F22;
+}
+
+QTabBar::tab {
+    background-color: #141517;
+    color: #949BA4;
+    padding: 8px 16px;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    margin-right: 4px;
+}
+
+QTabBar::tab:selected {
+    background-color: #2B2D30;
+    color: #FFFFFF;
+    font-weight: bold;
+}

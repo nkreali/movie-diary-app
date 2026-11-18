@@ -1,0 +1,136 @@
+from datetime import date
+from typing import Optional, List
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import HTTPException, status
+from app.models.media import Media, MediaType, Genre, MediaGenre
+from app.models.diary import DiaryEntry, WatchStatus
+from app.schemas.diary import DiaryEntryCreate, DiaryEntryRead
+from app.services.tmdb_client import tmdb_client
+
+
+class DiaryService:
+    """Сервис кэширования медиаданных и управления дневником просмотров."""
+
+    async def get_or_create_media(self, db: AsyncSession, tmdb_id: int, media_type: str) -> Media:
+        """Получение фильма/сериала из локального кэша БД либо его сохранение из TMDB API."""
+        # 1. Проверяем наличие в локальной БД
+        type_str = "Фильм" if media_type == "movie" else "Сериал"
+        type_stmt = select(MediaType).where(MediaType.type_name == type_str)
+        media_type_row = (await db.execute(type_stmt)).scalar_one_or_none()
+        if not media_type_row:
+            raise HTTPException(status_code=500, detail=f"Тип медиа '{type_str}' не найден в справочнике")
+
+        stmt = select(Media).where(
+            Media.tmdb_id == tmdb_id,
+            Media.media_type_id == media_type_row.media_type_id
+        )
+        existing_media = (await db.execute(stmt)).scalar_one_or_none()
+        if existing_media:
+            return existing_media
+
+        # 2. Если нет в локальной базе — подтягиваем полные метаданные из TMDB
+        if media_type == "movie":
+            details = await tmdb_client.get_movie_details(tmdb_id)
+            title = details.get("title") or "Без названия"
+            orig_title = details.get("original_title")
+            rel_date_str = details.get("release_date")
+            rel_date = date.fromisoformat(rel_date_str) if rel_date_str else None
+            duration = details.get("runtime")
+        else:
+            details = await tmdb_client.get_tv_details(tmdb_id)
+            title = details.get("name") or "Без названия"
+            orig_title = details.get("original_name")
+            rel_date_str = details.get("first_air_date")
+            rel_date = date.fromisoformat(rel_date_str) if rel_date_str else None
+            # Для сериала берем среднюю длительность серии или дефолтные 45 минут
+            ep_times = details.get("episode_run_time") or []
+            duration = ep_times[0] if ep_times else 45
+
+        # 3. Сохраняем в таблицу media
+        new_media = Media(
+            tmdb_id=tmdb_id,
+            media_type_id=media_type_row.media_type_id,
+            title=title,
+            original_title=orig_title,
+            release_date=rel_date,
+            duration_minutes=duration if duration and duration > 0 else None,
+            overview=details.get("overview"),
+            poster_path=details.get("poster_path")
+        )
+        db.add(new_media)
+        await db.flush()  # Получаем сгенерированный media_id
+
+        # 4. Привязываем жанры через таблицу media_genres
+        raw_genres = details.get("genres", [])
+        for g_data in raw_genres:
+            tmdb_gid = g_data.get("id")
+            g_stmt = select(Genre).where(Genre.tmdb_genre_id == tmdb_gid)
+            genre_row = (await db.execute(g_stmt)).scalar_one_or_none()
+            if genre_row:
+                link = MediaGenre(media_id=new_media.media_id, genre_id=genre_row.genre_id)
+                db.add(link)
+
+        await db.commit()
+        await db.refresh(new_media)
+        return new_media
+
+    async def add_entry_via_procedure(
+        self, db: AsyncSession, user_id: int, entry_data: DiaryEntryCreate
+    ) -> int:
+        """Добавление сеанса просмотра через вызов хранимой процедуры PostgreSQL."""
+        # Кэшируем или находим media
+        media = await self.get_or_create_media(db, entry_data.tmdb_id, entry_data.media_type)
+
+        # Вызов хранимой процедуры sp_add_diary_entry
+        call_query = text("""
+            CALL sp_add_diary_entry(
+                :user_id,
+                :media_id,
+                :status_id,
+                :start_date,
+                :end_date,
+                :rating,
+                :review_text,
+                :entry_id
+            );
+        """)
+        params = {
+            "user_id": user_id,
+            "media_id": media.media_id,
+            "status_id": entry_data.status_id,
+            "start_date": entry_data.start_date,
+            "end_date": entry_data.end_date,
+            "rating": entry_data.rating,
+            "review_text": entry_data.review_text,
+            "entry_id": None
+        }
+
+        result = await db.execute(call_query, params)
+        await db.commit()
+
+        # Извлекаем INOUT параметр сгенерированного entry_id
+        row = result.fetchone()
+        created_entry_id = row[0] if row else None
+        return created_entry_id
+
+    async def get_user_diary(
+        self,
+        db: AsyncSession,
+        user_id: int,
+        status_id: Optional[int] = None
+    ) -> List[DiaryEntry]:
+        """Получение списка записей дневника пользователя."""
+        stmt = (
+            select(DiaryEntry)
+            .where(DiaryEntry.user_id == user_id)
+            .order_by(DiaryEntry.created_at.desc(), DiaryEntry.view_order.desc())
+        )
+        if status_id:
+            stmt = stmt.where(DiaryEntry.status_id == status_id)
+
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
+
+
+diary_service = DiaryService()

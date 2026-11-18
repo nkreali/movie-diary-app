@@ -1,0 +1,26 @@
+# Секреты
+.env
+.env.*
+!.env.example
+
+# Виртуальное окружение и кэш Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Кэш изображений
+frontend/.image_cache/
+
+# Локальные бэкапы базы данных и тома Docker
+database/backup_movie_diary.sql
+pgdata/
+postgres_data/
+
+# Временные файлы и IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
