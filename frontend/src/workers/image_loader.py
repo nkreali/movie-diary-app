@@ -22,14 +22,14 @@ class ImageLoaderWorker(QThread):
         cache_hash = hashlib.md5(self.poster_path.encode("utf-8")).hexdigest()
         cached_file_path = CACHE_DIR / f"{cache_hash}.jpg"
 
-        # 1. Если файл уже есть на диске — читаем сразу из кэша
+        # Если файл уже есть на диске — читаем сразу из кэша
         if cached_file_path.exists():
             pixmap = QPixmap(str(cached_file_path))
             if not pixmap.isNull():
                 self.image_loaded.emit(self.poster_path, pixmap)
                 return
 
-        # 2. Если нет — скачиваем из TMDB CDN
+        # Иначе скачиваем
         full_url = f"{TMDB_IMAGE_BASE_URL}{self.poster_path}"
         try:
             with httpx.Client(timeout=8.0) as client:

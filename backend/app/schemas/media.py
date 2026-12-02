@@ -1,9 +1,18 @@
+"""
+Pydantic-схемы медиа-контента.
+
+Содержит DTO для:
+  - чтения жанра (`GenreRead`);
+  - чтения медиа-объекта из БД (`MediaRead`) с вложенными жанрами;
+  - результата поиска в TMDB (`TMDBMediaSearchResult`) для GUI.
+"""
 from datetime import date
 from typing import Optional, List
 from pydantic import BaseModel, ConfigDict
 
 
 class GenreRead(BaseModel):
+    """Жанр медиа-объекта."""
     genre_id: int
     tmdb_genre_id: int
     genre_name: str
@@ -12,6 +21,7 @@ class GenreRead(BaseModel):
 
 
 class MediaRead(BaseModel):
+    """Медиа-объект из локальной БД."""
     media_id: int
     tmdb_id: int
     media_type_id: int
@@ -28,7 +38,7 @@ class MediaRead(BaseModel):
 
 
 class TMDBMediaSearchResult(BaseModel):
-    """Результат быстрого поиска из TMDB для отображения в PyQt6."""
+    """Результат быстрого поиска из TMDB для отображения в GUI."""
     tmdb_id: int
     media_type: str  # "movie" или "tv"
     title: str

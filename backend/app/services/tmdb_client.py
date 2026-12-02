@@ -1,3 +1,15 @@
+"""
+Асинхронный HTTP-клиент TMDB API v3.
+
+Инкапсулирует:
+  - подготовку аутентификации (поддержка ключа v3 `api_key` и Bearer-токена v4);
+  - базовый `_request` с обработкой кодов 401/404 и сетевых ошибок;
+  - высокоуровневые методы: `search_multi`, `get_movie_details`,
+    `get_tv_details`, `get_trending`.
+
+Ответы нормализуются в схему `TMDBMediaSearchResult`.
+Экспортируется синглтон `tmdb_client`.
+"""
 from typing import Any, Dict, List, Optional
 import httpx
 from fastapi import HTTPException, status
@@ -11,7 +23,11 @@ class TMDBClient:
     BASE_URL = "https://api.themoviedb.org/3"
 
     def __init__(self) -> None:
-        # Очищаем ключ от случайных пробелов и кавычек
+        """Инициализирует клиент, очищая `settings.TMDB_API_KEY` от пробелов и случайных кавычек.
+
+        Attributes:
+            api_key (str): Ключ/токен TMDB (v3 или v4).
+        """
         raw_key = settings.TMDB_API_KEY or ""
         self.api_key = raw_key.strip().strip("'\"")
 
@@ -67,7 +83,7 @@ class TMDBClient:
                 )
 
     async def search_multi(self, query: str, page: int = 1) -> List[TMDBMediaSearchResult]:
-        """Поиск фильмов и сериалов по строке запроса."""
+        """Выполняет поиск фильмов и сериалов по строке запроса."""
         data = await self._request("/search/multi", {"query": query, "page": page})
         results: List[TMDBMediaSearchResult] = []
 
@@ -99,15 +115,15 @@ class TMDBClient:
         return results
 
     async def get_movie_details(self, tmdb_id: int) -> Dict[str, Any]:
-        """Получение расширенной информации о фильме (хронометраж, жанры)."""
+        """Возвращает расширенную информацию о фильме (хронометраж, жанры)."""
         return await self._request(f"/movie/{tmdb_id}")
 
     async def get_tv_details(self, tmdb_id: int) -> Dict[str, Any]:
-        """Получение расширенной информации о сериале."""
+        """Возвращает расширенную информацию о сериале."""
         return await self._request(f"/tv/{tmdb_id}")
 
     async def get_trending(self, time_window: str = "week") -> List[TMDBMediaSearchResult]:
-        """Получение популярных фильмов и сериалов недели."""
+        """Возвращает список популярных фильмов и сериалов недели."""
         data = await self._request(f"/trending/all/{time_window}")
         results: List[TMDBMediaSearchResult] = []
 

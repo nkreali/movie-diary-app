@@ -1,3 +1,15 @@
+"""
+Сервис дневника: кэширование медиа из TMDB и управление записями.
+
+Ключевые обязанности:
+  - `get_or_create_media(...)` — найти локальный `Media` по `(tmdb_id, media_type)`
+    или подтянуть полные метаданные из TMDB и сохранить (включая жанры);
+  - `add_entry_via_procedure(...)` — добавить запись через хранимую процедуру
+    `sp_add_diary_entry`;
+  - `get_user_diary(...)` — выборка записей пользователя с фильтром по статусу.
+
+Экспортируется синглтон `diary_service`.
+"""
 from datetime import date
 from typing import Optional, List
 from sqlalchemy import select, text
@@ -13,7 +25,7 @@ class DiaryService:
     """Сервис кэширования медиаданных и управления дневником просмотров."""
 
     async def get_or_create_media(self, db: AsyncSession, tmdb_id: int, media_type: str) -> Media:
-        """Получение фильма/сериала из локального кэша БД либо его сохранение из TMDB API."""
+        """Возвращает медиа-объект из локального кэша или сохраняет его из TMDB."""
         # 1. Проверяем наличие в локальной БД
         type_str = "Фильм" if media_type == "movie" else "Сериал"
         type_stmt = select(MediaType).where(MediaType.type_name == type_str)
@@ -78,7 +90,7 @@ class DiaryService:
     async def add_entry_via_procedure(
         self, db: AsyncSession, user_id: int, entry_data: DiaryEntryCreate
     ) -> int:
-        """Добавление сеанса просмотра через вызов хранимой процедуры PostgreSQL."""
+        """Добавляет запись дневника через хранимую процедуру `sp_add_diary_entry`."""
         # Кэшируем или находим media
         media = await self.get_or_create_media(db, entry_data.tmdb_id, entry_data.media_type)
 
@@ -120,7 +132,7 @@ class DiaryService:
         user_id: int,
         status_id: Optional[int] = None
     ) -> List[DiaryEntry]:
-        """Получение списка записей дневника пользователя."""
+        """Возвращает записи дневника пользователя, отсортированные по дате создания и `view_order` (по убыванию).."""
         stmt = (
             select(DiaryEntry)
             .where(DiaryEntry.user_id == user_id)

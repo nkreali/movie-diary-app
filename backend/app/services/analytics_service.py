@@ -1,3 +1,13 @@
+"""
+Сервис аналитики: обёртки над хранимыми функциями БД.
+
+Формирует ответы для эндпоинта `/analytics` на основе:
+  - `get_user_summary_stats(...)` — сводная статистика;
+  - `get_top_genres_for_user(...)` — топ жанров;
+  - прямого SQL-запроса по `reviews`/`diary_entries` — распределение оценок.
+
+Экспортируется синглтон `analytics_service`.
+"""
 from datetime import date
 from typing import Optional, List
 from sqlalchemy import text
@@ -16,6 +26,7 @@ class AnalyticsService:
     async def get_summary_stats(
         self, db: AsyncSession, user_id: int, from_date: Optional[date] = None, to_date: Optional[date] = None
     ) -> SummaryStatsRead:
+        """Возвращает сводную статистику пользователя за период (или за всё время)."""
         query = text("SELECT * FROM get_user_summary_stats(:u_id, :from_d, :to_d);")
         result = await db.execute(query, {"u_id": user_id, "from_d": from_date, "to_d": to_date})
         row = result.mappings().first()
@@ -34,6 +45,7 @@ class AnalyticsService:
     async def get_top_genres(
         self, db: AsyncSession, user_id: int, from_date: Optional[date] = None, to_date: Optional[date] = None, limit: int = 5
     ) -> List[GenreStatsRead]:
+        """Возвращает топ жанров пользователя по количеству просмотров."""
         query = text("SELECT * FROM get_top_genres_for_user(:u_id, :from_d, :to_d, :limit);")
         result = await db.execute(query, {"u_id": user_id, "from_d": from_date, "to_d": to_date, "limit": limit})
         items = []
@@ -49,6 +61,7 @@ class AnalyticsService:
         return items
 
     async def get_rating_distribution(self, db: AsyncSession, user_id: int) -> List[RatingDistributionItem]:
+        """Возвращает распределение оценок пользователя по шкале 1–10."""
         query = text("""
             SELECT r.rating, COUNT(r.review_id)::BIGINT AS rating_count
             FROM reviews r
@@ -66,6 +79,7 @@ class AnalyticsService:
     async def get_full_analytics(
         self, db: AsyncSession, user_id: int, from_date: Optional[date] = None, to_date: Optional[date] = None
     ) -> FullAnalyticsResponse:
+        """Формирует комплексный аналитический срез пользователя."""
         summary = await self.get_summary_stats(db, user_id, from_date, to_date)
         top_genres = await self.get_top_genres(db, user_id, from_date, to_date)
         ratings = await self.get_rating_distribution(db, user_id)

@@ -1,3 +1,12 @@
+"""
+Pydantic-схемы дневника просмотров и рецензий.
+
+Содержит DTO для:
+  - создания/обновления/чтения рецензии (`ReviewCreate/Update/Read`);
+  - создания записи дневника через хранимую процедуру (`DiaryEntryCreate`);
+  - частичного обновления записи (`DiaryEntryUpdate`);
+  - чтения записи с вложенными медиа и рецензией (`DiaryEntryRead`).
+"""
 from datetime import date, datetime
 from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
@@ -5,19 +14,29 @@ from app.schemas.media import MediaRead
 
 
 class ReviewBase(BaseModel):
+    """Базовые поля рецензии."""
     rating: Optional[int] = Field(None, ge=1, le=10)
     review_text: Optional[str] = None
 
 
 class ReviewCreate(ReviewBase):
+    """Схема создания рецензии.
+    Наследует поля `rating` и `review_text` из `ReviewBase`.
+        Используется в `PUT /reviews/{entry_id}` (upsert)."""
     pass
 
 
 class ReviewUpdate(ReviewBase):
+    """Схема обновления рецензии.
+    Наследует поля `rating` и `review_text` из `ReviewBase`.
+    Семантика частичного обновления: поля со значением `None` не изменяются 
+        (см. логику `reviews.upsert_review`).
+    """
     pass
 
 
 class ReviewRead(ReviewBase):
+    """Рецензия для отдачи клиенту."""
     review_id: int
     entry_id: int
     created_at: datetime
@@ -38,12 +57,14 @@ class DiaryEntryCreate(BaseModel):
 
 
 class DiaryEntryUpdate(BaseModel):
+    """Схема частичного обновления записи дневника."""
     status_id: Optional[int] = None
     start_date: Optional[date] = None
     end_date: Optional[date] = None
 
 
 class DiaryEntryRead(BaseModel):
+    """Запись дневника для отдачи клиенту."""
     entry_id: int
     user_id: int
     media_id: int

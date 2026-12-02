@@ -1,8 +1,22 @@
+"""
+Модуль API для интеграции с внешней базой TMDB.
+
+Предоставляет эндпоинты для:
+  - поиска фильмов и сериалов в TMDB (единый multi-поиск);
+  - получения списка популярного контента за неделю.
+
+Запросы к TMDB выполняются через сервисный слой `tmdb_client`, который
+инкапсулирует работу с внешним HTTP-API, обработку ошибок и преобразование
+ответов в схемы `TMDBMediaSearchResult`.
+"""
 from typing import List
 from fastapi import APIRouter, Query
 from app.schemas.media import TMDBMediaSearchResult
 from app.services.tmdb_client import tmdb_client
 
+# Роутер для интеграции с TMDB.
+# Префикс "/tmdb" и тег "TMDB Media" используются для группировки
+# эндпоинтов в документации OpenAPI.
 router = APIRouter(prefix="/tmdb", tags=["TMDB Media"])
 
 

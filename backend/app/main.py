@@ -4,7 +4,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 
-# Импорт маршрутизаторов API v1
 from app.api.v1.auth import router as auth_router
 from app.api.v1.tmdb import router as tmdb_router
 from app.api.v1.diary import router as diary_router

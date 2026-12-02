@@ -1,3 +1,11 @@
+"""
+SQLAlchemy-модель пользователя.
+
+Таблица `users` хранит учётные записи. Пароль хранится только в виде хеша
+(`password_hash`). Связанные записи дневника удаляются каскадно при удалении
+пользователя.
+"""
+
 from datetime import datetime
 from typing import TYPE_CHECKING
 from sqlalchemy import String, DateTime, func
@@ -9,6 +17,17 @@ if TYPE_CHECKING:
 
 
 class User(Base):
+    """
+    Учётная запись пользователя.
+
+    Attributes:
+        user_id (int): Первичный ключ.
+        username (str): Уникальный логин (индексирован).
+        email (str): Уникальный email (индексирован).
+        password_hash (str): Хеш пароля (алгоритм — на стороне `auth_service`).
+        created_at (datetime): Дата и время создания записи (по умолчанию — `CURRENT_TIMESTAMP`).
+        diary_entries: Все записи дневника пользователя.
+    """
     __tablename__ = "users"
 
     user_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)

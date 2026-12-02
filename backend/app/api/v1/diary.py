@@ -1,3 +1,16 @@
+"""
+Модуль API для работы с личным дневником просмотров.
+
+Предоставляет эндпоинты для:
+  - добавления сеанса просмотра (через хранимую процедуру БД);
+  - получения записей дневника с фильтрацией по статусу;
+  - удаления записи дневника;
+  - обновления сеанса просмотра (статус, даты, отзыв).
+
+Все операции выполняются в контексте текущего аутентифицированного пользователя:
+записи других пользователей недоступны.
+"""
+
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy import select
@@ -9,6 +22,9 @@ from app.schemas.diary import DiaryEntryCreate, DiaryEntryRead, DiaryEntryUpdate
 from app.services.diary_service import diary_service
 from app.api.deps import get_current_user
 
+# Роутер для работы с личным дневником.
+# Префикс "/diary" и тег "Diary" используются для группировки
+# эндпоинтов в документации OpenAPI.
 router = APIRouter(prefix="/diary", tags=["Diary"])
 
 
@@ -18,6 +34,24 @@ async def create_diary_entry(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    """
+    Добавляет новую запись в личный дневник пользователя.
+
+    Args:
+        entry_in (DiaryEntryCreate): Данные новой записи — медиа, статус, даты и т.д.
+        current_user (User): Текущий аутентифицированный пользователь (из `get_current_user`).
+        db (AsyncSession): Асинхронная сессия БД, предоставляемая зависимостью `get_db`.
+
+    Returns:
+        dict: Словарь с сообщением об успехе и `entry_id` созданной записи.
+
+    Raises:
+        HTTPException (400 Bad Request): Если хранимая процедура выбросила ошибку
+            (например, нарушение бизнес-правил). Перед возвратом ошибки выполняется
+            откат транзакции (`db.rollback()`).
+        HTTPException (401 Unauthorized): Если пользователь не аутентифицирован
+            (выбрасывается зависимостью `get_current_user`).
+    """
     try:
         entry_id = await diary_service.add_entry_via_procedure(db, current_user.user_id, entry_in)
         return {"message": "Запись успешно сохранена", "entry_id": entry_id}
@@ -32,6 +66,24 @@ async def get_my_diary(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    """
+    Возвращает список записей дневника текущего пользователя.
+
+    Args:
+        status_id (int | None): Необязательный фильтр по идентификатору статуса.
+            Например, `1` — «Запланировано», `3` — «Просмотрено». Если не указан,
+            возвращаются все записи пользователя.
+        current_user (User): Текущий аутентифицированный пользователь (из `get_current_user`).
+        db (AsyncSession): Асинхронная сессия БД, предоставляемая зависимостью `get_db`.
+
+    Returns:
+        List[DiaryEntryRead]: Список записей дневника в виде DTO. Каждая запись
+        содержит связанные объекты `media` и `review`, а также имя статуса.
+
+    Raises:
+        HTTPException (401 Unauthorized): Если пользователь не аутентифицирован
+            (выбрасывается зависимостью `get_current_user`).
+    """
     entries = await diary_service.get_user_diary(db, current_user.user_id, status_id)
     # Формируем ответ со схемами DTO
     response = []
@@ -60,6 +112,23 @@ async def delete_diary_entry(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    """
+    Удаляет запись дневника текущего пользователя по её идентификатору.
+
+    Args:
+        entry_id (int): Идентификатор удаляемой записи (передаётся в пути).
+        current_user (User): Текущий аутентифицированный пользователь (из `get_current_user`).
+        db (AsyncSession): Асинхронная сессия БД, предоставляемая зависимостью `get_db`.
+
+    Returns:
+        None: Ответ с кодом 204 No Content и пустым телом.
+
+    Raises:
+        HTTPException (404 Not Found): Если запись с указанным `entry_id` не найдена
+            или принадлежит другому пользователю (доступ к чужим записям запрещён).
+        HTTPException (401 Unauthorized): Если пользователь не аутентифицирован
+            (выбрасывается зависимостью `get_current_user`).
+    """
     stmt = select(DiaryEntry).where(DiaryEntry.entry_id == entry_id, DiaryEntry.user_id == current_user.user_id)
     entry = (await db.execute(stmt)).scalar_one_or_none()
     if not entry:
@@ -76,13 +145,36 @@ async def update_diary_entry(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    """
+    Обновляет запись дневника текущего пользователя: статус, даты и связанный отзыв.
+
+    Args:
+        entry_id (int): Идентификатор обновляемой записи (передаётся в пути).
+        entry_update (DiaryEntryUpdate): Данные для обновления — новый статус,
+            даты начала и/или окончания.
+        current_user (User): Текущий аутентифицированный пользователь (из `get_current_user`).
+        db (AsyncSession): Асинхронная сессия БД, предоставляемая зависимостью `get_db`.
+
+    Returns:
+        DiaryEntryRead: Обновлённая запись дневника в виде DTO (с именем статуса,
+        связанными `media` и `review`).
+
+    Raises:
+        HTTPException (404 Not Found): Если запись с указанным `entry_id` не найдена
+            или принадлежит другому пользователю.
+        HTTPException (400 Bad Request): Если при сохранении изменений произошла
+            ошибка (например, нарушение ограничений БД или триггеров). Перед возвратом
+            ошибки выполняется откат транзакции (`db.rollback()`).
+        HTTPException (401 Unauthorized): Если пользователь не аутентифицирован
+            (выбрасывается зависимостью `get_current_user`).
+    """
     stmt = select(DiaryEntry).where(DiaryEntry.entry_id == entry_id, DiaryEntry.user_id == current_user.user_id)
     entry = (await db.execute(stmt)).scalar_one_or_none()
     if not entry:
         raise HTTPException(status_code=404, detail="Запись дневника не найдена")
 
     # Если переводим в статус "Запланировано" (1), удаляем существующий отзыв,
-    # чтобы не нарушать триггер trg_validate_review_status
+    # дабы не нарушать триггер trg_validate_review_status
     if entry_update.status_id == 1 and entry.review:
         await db.delete(entry.review)
         entry.review = None
@@ -90,7 +182,7 @@ async def update_diary_entry(
     if entry_update.status_id is not None:
         entry.status_id = entry_update.status_id
 
-    # Обновление дат
+    # Логика обновления дат
     if entry_update.status_id == 1:
         entry.start_date = None
         entry.end_date = None

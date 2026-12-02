@@ -75,9 +75,7 @@ CREATE TABLE IF NOT EXISTS reviews (
     updated_at TIMESTAMPTZ
 );
 
--- =====================================================================
 -- Индексы для оптимизации выборок и аналитических запросов
--- =====================================================================
 CREATE INDEX IF NOT EXISTS idx_diary_entries_user_id ON diary_entries(user_id);
 CREATE INDEX IF NOT EXISTS idx_diary_entries_media_id ON diary_entries(media_id);
 CREATE INDEX IF NOT EXISTS idx_diary_entries_dates ON diary_entries(start_date, end_date);

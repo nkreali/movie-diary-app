@@ -1,3 +1,12 @@
+"""
+Модуль API для работы с рецензиями и оценками к сеансам просмотра.
+
+Предоставляет эндпоинт для создания или обновления (upsert) рецензии,
+привязанной к записи дневника текущего пользователя. Операция доступна
+только владельцу сеанса; целостность данных (например, запрет отзыва
+для статуса «Запланировано») обеспечивается триггером БД
+`trg_validate_review_status`.
+"""
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,6 +16,9 @@ from app.models.diary import DiaryEntry, Review
 from app.schemas.diary import ReviewCreate, ReviewUpdate, ReviewRead
 from app.api.deps import get_current_user
 
+# Роутер для работы с рецензиями и оценками.
+# Префикс "/reviews" и тег "Reviews & Ratings" используются для группировки
+# эндпоинтов в документации OpenAPI.
 router = APIRouter(prefix="/reviews", tags=["Reviews & Ratings"])
 
 
@@ -17,6 +29,35 @@ async def upsert_review(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    """
+    Создаёт новую или обновляет существующую рецензию к сеансу просмотра.
+
+    Эндпоинт реализует upsert-логику по `entry_id`:
+      - если у сеанса уже есть рецензия, обновляются только те поля
+        (`rating`, `review_text`), которые переданы (не `None`);
+      - если рецензии нет, создаётся новая запись `Review`, привязанная к сеансу.
+
+    Args:
+        entry_id (int): Идентификатор записи дневника, к которой относится рецензия
+            (передаётся в пути).
+        review_in (ReviewCreate): Данные рецензии — оценка (`rating`) и/или текст
+            (`review_text`). Оба поля необязательны для обновления.
+        current_user (User): Текущий аутентифицированный пользователь (из `get_current_user`).
+        db (AsyncSession): Асинхронная сессия БД, предоставляемая зависимостью `get_db`.
+
+    Returns:
+        ReviewRead: Сохранённая рецензия (созданная или обновлённая).
+
+    Raises:
+        HTTPException (404 Not Found): Если запись дневника с `entry_id` не найдена
+            или принадлежит другому пользователю.
+        HTTPException (400 Bad Request): Если при сохранении рецензии сработал
+            триггер БД `trg_validate_review_status` (например, попытка оставить
+            отзыв для статуса «Запланировано») или иное ограничение целостности.
+            Перед возвратом ошибки выполняется откат транзакции (`db.rollback()`).
+        HTTPException (401 Unauthorized): Если пользователь не аутентифицирован
+            (выбрасывается зависимостью `get_current_user`).
+    """
     # Проверяем, принадлежит ли сеанс данному пользователю
     entry_stmt = select(DiaryEntry).where(DiaryEntry.entry_id == entry_id, DiaryEntry.user_id == current_user.user_id)
     entry = (await db.execute(entry_stmt)).scalar_one_or_none()

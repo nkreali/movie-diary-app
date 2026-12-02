@@ -1,3 +1,12 @@
+"""
+Pydantic-схемы аналитики и отчётов.
+
+Отражают структуру ответов хранимых функций БД:
+  - `SummaryStatsRead` — ответ `get_user_summary_stats`;
+  - `GenreStatsRead` — строка ответа `get_top_genres_for_user`;
+  - `RatingDistributionItem` — элемент гистограммы распределения оценок;
+  - `FullAnalyticsResponse` — сводный ответ эндпоинта `/analytics`.
+"""
 from typing import Optional, List
 from pydantic import BaseModel
 
