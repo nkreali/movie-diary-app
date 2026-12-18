@@ -51,10 +51,6 @@
 ### Требования
 
 Перед запуском необходимо установить:
-<<<<<<< HEAD
-
-=======
->>>>>>> b9137026461583858b86a37520d3bfa012899173
 - Python 3.10+
 - Docker и Docker Compose
 - Git
@@ -69,35 +65,19 @@ cd movie-diary-app
 
 ### 2. Настройка переменных окружения
 
-<<<<<<< HEAD
-Рабочий файл — `../.env`, на уровень выше корня репозитория. Если он уже есть, пропустите копирование. Команды ниже выполняются из `movie-diary-app`; в самом репозитории хранится только `.env.example`.
-
-**Windows (PowerShell):**
-```
-if (-not (Test-Path ../.env)) { Copy-Item .env.example ../.env }
-=======
 Создайте файл `.env` на основе шаблона `.env.example`.
 
 **Windows (PowerShell):**
 ```
 Copy-Item .env.example .env
->>>>>>> b9137026461583858b86a37520d3bfa012899173
 ```
 
 **Linux:**
 ```
-<<<<<<< HEAD
-test -e ../.env || cp .env.example ../.env
-```
-
-Заполните необходимые параметры в `../.env`:
-
-=======
 cp .env.example .env
 ```
 
 Заполните необходимые параметры в `.env`:
->>>>>>> b9137026461583858b86a37520d3bfa012899173
 ```
 # PostgreSQL
 POSTGRES_USER=diary_admin
@@ -135,19 +115,15 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-<<<<<<< HEAD
 В активированном окружении установите зависимости сервера и клиента из корня проекта:
 ```
 python -m pip install -r backend/requirements.txt -r frontend/requirements.txt
 ```
 
-=======
->>>>>>> b9137026461583858b86a37520d3bfa012899173
 ### 4. Запуск базы данных PostgreSQL
 
 Из корневой директории проекта выполните:
 ```
-<<<<<<< HEAD
 docker compose --env-file ../.env up -d postgres_db
 ```
 
@@ -156,14 +132,6 @@ Compose подставляет из `../.env` параметры подключ�
 Проверить состояние контейнера:
 ```
 docker compose --env-file ../.env ps
-=======
-docker compose up -d postgres_db
-```
-
-Проверить состояние контейнера:
-```
-docker compose ps
->>>>>>> b9137026461583858b86a37520d3bfa012899173
 ```
 
 Контейнер `postgres_db` должен находиться в состоянии `Up` (или `healthy`).
@@ -187,22 +155,12 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 После успешного запуска API будет доступен по адресам:
-<<<<<<< HEAD
 - Проверка API и подключения к БД: [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
 - Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-=======
-- API: [http://127.0.0.1:8000](http://127.0.0.1:8000)   
-- Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-    
->>>>>>> b9137026461583858b86a37520d3bfa012899173
 
 ### 6. Запуск Desktop Client (PyQt6)
 
 Откройте второй терминал.
-<<<<<<< HEAD
-
-=======
->>>>>>> b9137026461583858b86a37520d3bfa012899173
 Активируйте виртуальное окружение и перейдите в директорию `frontend`.
 
 **Windows (PowerShell):**
@@ -227,10 +185,6 @@ python3 run.py
 1. Закройте окно десктопного приложения.
 2. В терминале Backend нажмите `Ctrl + C`.
 3. Остановите контейнер PostgreSQL:
-<<<<<<< HEAD
-=======
-
->>>>>>> b9137026461583858b86a37520d3bfa012899173
 ```
 docker compose stop
 ```
@@ -245,14 +199,11 @@ docker compose stop
 
 Данные хранятся в Docker Volume, что позволяет сохранять содержимое базы данных при остановке и пересоздании контейнеров без удаления тома.
 
-<<<<<<< HEAD
 Скрипты `database/init` выполняются автоматически только при первом запуске с пустым томом. Чтобы применить обновлённые триггеры к существующей БД, выполните из корня проекта:
 ```
 docker compose exec -T postgres_db sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/03_triggers.sql'
 ```
 
-=======
->>>>>>> b9137026461583858b86a37520d3bfa012899173
 Для подключения к PostgreSQL:
 ```
 docker compose exec -it postgres_db psql -U diary_admin -d movie_diary
@@ -290,8 +241,4 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Проект разработан в рамках учебного / индивидуального проекта.
 
-<<<<<<< HEAD
 **Movie Diary** — система для удобного ведения персонального дневника просмотров кинофильмов и сериалов.
-=======
-**Movie Diary** — система для удобного ведения персонального дневника просмотров кинофильмов и сериалов.
->>>>>>> b9137026461583858b86a37520d3bfa012899173
