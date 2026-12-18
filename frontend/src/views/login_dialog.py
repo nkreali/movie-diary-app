@@ -137,7 +137,7 @@ class LoginDialog(QDialog):
 
         self._set_loading(True, "Авторизация...")
         self.worker = ApiWorker(login_user, username, password)
-        self.worker.finished.connect(self._on_login_success)
+        self.worker.succeeded.connect(self._on_login_success)
         self.worker.error.connect(self._on_error)
         self.worker.start()
 
@@ -165,7 +165,7 @@ class LoginDialog(QDialog):
 
         self._set_loading(True, "Регистрация учетной записи...")
         self.worker = ApiWorker(register_user, username, email, password)
-        self.worker.finished.connect(self._on_register_success)
+        self.worker.succeeded.connect(self._on_register_success)
         self.worker.error.connect(self._on_error)
         self.worker.start()
 
@@ -173,7 +173,7 @@ class LoginDialog(QDialog):
         username = self.reg_username_input.text().strip()
         password = self.reg_password_input.text()
         self.worker = ApiWorker(login_user, username, password)
-        self.worker.finished.connect(self._on_login_success)
+        self.worker.succeeded.connect(self._on_login_success)
         self.worker.error.connect(self._on_error)
         self.worker.start()
 

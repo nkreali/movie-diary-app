@@ -8,7 +8,7 @@ Pydantic-схемы дневника просмотров и рецензий.
   - чтения записи с вложенными медиа и рецензией (`DiaryEntryRead`).
 """
 from datetime import date, datetime
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, Field, ConfigDict
 from app.schemas.media import MediaRead
 
@@ -48,8 +48,8 @@ class ReviewRead(ReviewBase):
 class DiaryEntryCreate(BaseModel):
     """Схема создания сеанса через вызов хранимой процедуры или сервиса."""
     tmdb_id: int
-    media_type: str  # "movie" или "tv"
-    status_id: int
+    media_type: Literal["movie", "tv"]
+    status_id: int = Field(ge=1, le=32767)
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     rating: Optional[int] = Field(None, ge=1, le=10)
@@ -58,9 +58,12 @@ class DiaryEntryCreate(BaseModel):
 
 class DiaryEntryUpdate(BaseModel):
     """Схема частичного обновления записи дневника."""
-    status_id: Optional[int] = None
+    status_id: Optional[int] = Field(None, ge=1, le=32767)
     start_date: Optional[date] = None
     end_date: Optional[date] = None
+    review: Optional[ReviewCreate] = Field(
+        None, description="Заменить отзыв; null удаляет отзыв, отсутствие поля сохраняет его."
+    )
 
 
 class DiaryEntryRead(BaseModel):

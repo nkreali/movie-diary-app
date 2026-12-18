@@ -192,7 +192,7 @@ class AnalyticsView(QWidget):
             to_d = self.to_date_edit.date().toString("yyyy-MM-dd")
 
         self.worker = ApiWorker(get_analytics, from_d, to_d)
-        self.worker.finished.connect(self._render_analytics)
+        self.worker.succeeded.connect(self._render_analytics)
         self.worker.error.connect(self._on_error)
         self.worker.start()
 

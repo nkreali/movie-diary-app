@@ -1,12 +1,14 @@
 import hashlib
-from pathlib import Path
+import logging
 import httpx
-from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtGui import QPixmap
 from src.config import TMDB_IMAGE_BASE_URL, CACHE_DIR
+from src.workers.task_runner import NetworkThread
 
+logger = logging.getLogger(__name__)
 
-class ImageLoaderWorker(QThread):
+class ImageLoaderWorker(NetworkThread):
     """Фоновый загрузчик изображений постеров с кэшированием на диск."""
     image_loaded = pyqtSignal(str, QPixmap)
 
@@ -22,22 +24,22 @@ class ImageLoaderWorker(QThread):
         cache_hash = hashlib.md5(self.poster_path.encode("utf-8")).hexdigest()
         cached_file_path = CACHE_DIR / f"{cache_hash}.jpg"
 
-        # Если файл уже есть на диске — читаем сразу из кэша
-        if cached_file_path.exists():
-            pixmap = QPixmap(str(cached_file_path))
-            if not pixmap.isNull():
-                self.image_loaded.emit(self.poster_path, pixmap)
-                return
-
-        # Иначе скачиваем
-        full_url = f"{TMDB_IMAGE_BASE_URL}{self.poster_path}"
         try:
-            with httpx.Client(timeout=8.0) as client:
-                res = client.get(full_url)
-                if res.status_code == 200:
-                    cached_file_path.write_bytes(res.content)
-                    pixmap = QPixmap()
-                    pixmap.loadFromData(res.content)
+            if cached_file_path.exists():
+                pixmap = QPixmap(str(cached_file_path))
+                if not pixmap.isNull():
                     self.image_loaded.emit(self.poster_path, pixmap)
-        except Exception:
-            pass  # При сетевой ошибке просто останется стандартный плейсхолдер
+                    return
+
+            with httpx.Client(timeout=8.0) as client:
+                res = client.get(f"{TMDB_IMAGE_BASE_URL}{self.poster_path}")
+                res.raise_for_status()
+            pixmap = QPixmap()
+            if not pixmap.loadFromData(res.content):
+                logger.warning("Не удалось декодировать постер %s", self.poster_path)
+                return
+            self.image_loaded.emit(self.poster_path, pixmap)
+            CACHE_DIR.mkdir(exist_ok=True)
+            cached_file_path.write_bytes(res.content)
+        except (httpx.HTTPError, OSError) as exc:
+            logger.warning("Ошибка загрузки или кэширования постера %s: %s", self.poster_path, exc)

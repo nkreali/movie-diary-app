@@ -1,4 +1,4 @@
-from app.schemas.auth import UserRegister, UserLogin, UserRead, Token
+from app.schemas.auth import UserRegister, UserLogin, UserRead, UserDelete, Token
 from app.schemas.media import GenreRead, MediaRead, TMDBMediaSearchResult
 from app.schemas.diary import (
     DiaryEntryCreate,
@@ -19,7 +19,7 @@ __all__ = [
     "UserRegister",
     "UserLogin",
     "UserRead",
-    "UserDelete"
+    "UserDelete",
     "Token",
     "GenreRead",
     "MediaRead",

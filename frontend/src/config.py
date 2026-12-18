@@ -8,6 +8,3 @@ TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500"
 BASE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = BASE_DIR / "assets"
 CACHE_DIR = BASE_DIR.parent / ".image_cache"
-
-# Создаем локальную директорию кэширования постеров
-CACHE_DIR.mkdir(exist_ok=True)

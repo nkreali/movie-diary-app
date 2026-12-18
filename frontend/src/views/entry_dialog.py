@@ -14,18 +14,12 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, QDate
 from src.api.endpoints import create_diary_entry
+from src.watch_status import STATUS_LABELS, WatchStatus
 from src.workers.task_runner import ApiWorker
 
 
 class EntryDialog(QDialog):
     """Диалог добавления сеанса просмотра и отзыва в личный дневник."""
-
-    STATUSES = [
-        (3, "Просмотрено"),
-        (2, "В процессе"),
-        (1, "Запланировано"),
-        (4, "Брошено"),
-    ]
 
     def __init__(self, media_item: Dict[str, Any], parent=None):
         super().__init__(parent)
@@ -58,8 +52,8 @@ class EntryDialog(QDialog):
         layout.addWidget(QLabel("Статус:"))
         self.status_combo = QComboBox()
         self.status_combo.setFixedHeight(34)
-        for s_id, s_name in self.STATUSES:
-            self.status_combo.addItem(s_name, s_id)
+        for s_id, s_name in STATUS_LABELS.items():
+            self.status_combo.addItem(s_name, s_id.value)
         self.status_combo.currentIndexChanged.connect(self._on_status_changed)
         layout.addWidget(self.status_combo)
 
@@ -130,7 +124,7 @@ class EntryDialog(QDialog):
         """Динамическое управление доступностью полей в зависимости от выбранного статуса."""
         status_id = self.status_combo.currentData()
 
-        if status_id == 1:
+        if status_id == WatchStatus.PLANNED:
             # «Запланировано»: даты, оценка и рецензия запрещены
             self.start_date_edit.setEnabled(False)
             self.end_date_edit.setEnabled(False)
@@ -138,7 +132,7 @@ class EntryDialog(QDialog):
             self.rating_combo.setEnabled(False)
             self.review_input.clear()
             self.review_input.setEnabled(False)
-        elif status_id == 2:
+        elif status_id == WatchStatus.IN_PROGRESS:
             # «В процессе»: дата начала активна, дата окончания отключена
             self.start_date_edit.setEnabled(True)
             self.end_date_edit.setEnabled(False)
@@ -153,12 +147,11 @@ class EntryDialog(QDialog):
 
     def _validate_dates(self, status_id: int) -> bool:
         """Проверка логической корректности указанных дат."""
-        today = QDate.currentDate()
         start = self.start_date_edit.date()
         end = self.end_date_edit.date()
 
         # Для статусов, где указаны обе даты (Просмотрено, Брошено)
-        if status_id in (3, 4):
+        if status_id in (WatchStatus.COMPLETED, WatchStatus.DROPPED):
             if start > end:
                 QMessageBox.warning(
                     self,
@@ -172,16 +165,16 @@ class EntryDialog(QDialog):
         status_id = self.status_combo.currentData()
 
         # Проверка дат перед формированием запроса
-        if status_id != 1 and not self._validate_dates(status_id):
+        if not self._validate_dates(status_id):
             return
 
         # Для «Запланировано» даты не передаются
-        if status_id == 1:
+        if status_id == WatchStatus.PLANNED:
             start_date_str = None
             end_date_str = None
             rating_val = None
             review_text = None
-        elif status_id == 2:
+        elif status_id == WatchStatus.IN_PROGRESS:
             start_date_str = self.start_date_edit.date().toString("yyyy-MM-dd")
             end_date_str = None
             rating_val = self.rating_combo.currentData()
@@ -206,7 +199,7 @@ class EntryDialog(QDialog):
         self.save_btn.setText("Сохранение...")
 
         self.worker = ApiWorker(create_diary_entry, payload)
-        self.worker.finished.connect(self._on_success)
+        self.worker.succeeded.connect(self._on_success)
         self.worker.error.connect(self._on_error)
         self.worker.start()
 

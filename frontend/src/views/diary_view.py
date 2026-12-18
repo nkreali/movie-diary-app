@@ -15,20 +15,14 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, QDate
 from PyQt6.QtGui import QPixmap
-from src.api.endpoints import get_user_diary, delete_diary_entry, save_review, update_diary_entry
+from src.api.endpoints import get_user_diary, delete_diary_entry, update_diary_entry
+from src.watch_status import STATUS_LABELS, WatchStatus
 from src.workers.task_runner import ApiWorker
 from src.workers.image_loader import ImageLoaderWorker
 
 
 class EditDiaryEntryDialog(QDialog):
     """Диалог изменения параметров записи: статуса, дат, оценки и текста рецензии."""
-
-    STATUSES = [
-        (3, "Просмотрено"),
-        (2, "В процессе"),
-        (1, "Запланировано"),
-        (4, "Брошено"),
-    ]
 
     def __init__(self, entry: Dict[str, Any], parent=None):
         super().__init__(parent)
@@ -55,10 +49,10 @@ class EditDiaryEntryDialog(QDialog):
         layout.addWidget(QLabel("Статус просмотра:"))
         self.status_combo = QComboBox()
         self.status_combo.setFixedHeight(34)
-        for s_id, s_name in self.STATUSES:
-            self.status_combo.addItem(s_name, s_id)
+        for s_id, s_name in STATUS_LABELS.items():
+            self.status_combo.addItem(s_name, s_id.value)
 
-        cur_status = self.entry.get("status_id", 3)
+        cur_status = self.entry.get("status_id", WatchStatus.COMPLETED.value)
         idx = self.status_combo.findData(cur_status)
         if idx >= 0:
             self.status_combo.setCurrentIndex(idx)
@@ -135,14 +129,14 @@ class EditDiaryEntryDialog(QDialog):
 
     def _on_status_changed(self):
         status_id = self.status_combo.currentData()
-        if status_id == 1:  # Запланировано
+        if status_id == WatchStatus.PLANNED:
             self.start_date_edit.setEnabled(False)
             self.end_date_edit.setEnabled(False)
             self.rating_combo.setCurrentIndex(0)
             self.rating_combo.setEnabled(False)
             self.text_input.clear()
             self.text_input.setEnabled(False)
-        elif status_id == 2:  # В процессе
+        elif status_id == WatchStatus.IN_PROGRESS:
             self.start_date_edit.setEnabled(True)
             self.end_date_edit.setEnabled(False)
             self.rating_combo.setEnabled(True)
@@ -157,34 +151,34 @@ class EditDiaryEntryDialog(QDialog):
         start = self.start_date_edit.date()
         end = self.end_date_edit.date()
 
-        if status_id in (3, 4) and start > end:
+        if status_id in (WatchStatus.COMPLETED, WatchStatus.DROPPED) and start > end:
             QMessageBox.warning(self, "Ошибка", "Дата начала не может быть позже даты окончания!")
             return False
         return True
 
     def _handle_save(self):
         status_id = self.status_combo.currentData()
-        if status_id != 1 and not self._validate_dates(status_id):
+        if not self._validate_dates(status_id):
             return
 
-        start_str = self.start_date_edit.date().toString("yyyy-MM-dd") if status_id != 1 else None
-        end_str = self.end_date_edit.date().toString("yyyy-MM-dd") if status_id in (3, 4) else None
-        rating_val = self.rating_combo.currentData() if status_id != 1 else None
-        review_text = self.text_input.toPlainText().strip() or None if status_id != 1 else None
+        start = self.start_date_edit.date().toString("yyyy-MM-dd") if self.start_date_edit.isEnabled() else None
+        end = self.end_date_edit.date().toString("yyyy-MM-dd") if self.end_date_edit.isEnabled() else None
+        review = {"rating": self.rating_combo.currentData(), "review_text": self.text_input.toPlainText().strip() or None}
+        self.worker = ApiWorker(update_diary_entry, self.entry["entry_id"], status_id, start, end, review)
+        self.worker.succeeded.connect(self.accept)
+        self.worker.error.connect(self._on_save_error)
+        self.setEnabled(False)
+        self.save_btn.setText("Сохранение...")
+        self.worker.start()
 
-        entry_id = self.entry["entry_id"]
+    def reject(self):
+        if self.isEnabled():
+            super().reject()
 
-        try:
-            # 1. Обновляем статус и даты
-            update_diary_entry(entry_id, status_id, start_str, end_str)
-
-            # 2. Если статус позволяет — обновляем оценку и текст отзыва
-            if status_id != 1:
-                save_review(entry_id, rating_val, review_text)
-
-            self.accept()
-        except Exception as e:
-            QMessageBox.critical(self, "Ошибка сохранения", f"Не удалось обновить запись:\n{str(e)}")
+    def _on_save_error(self, message: str):
+        self.setEnabled(True)
+        self.save_btn.setText("Сохранить изменения")
+        QMessageBox.critical(self, "Ошибка сохранения", message)
 
 
 class DiaryItemCard(QFrame):
@@ -370,10 +364,8 @@ class DiaryView(QWidget):
         self.status_filter.setFixedHeight(34)
         self.status_filter.setFixedWidth(160)
         self.status_filter.addItem("Все статусы", None)
-        self.status_filter.addItem("Просмотрено", 3)
-        self.status_filter.addItem("В процессе", 2)
-        self.status_filter.addItem("Запланировано", 1)
-        self.status_filter.addItem("Брошено", 4)
+        for status_id, label in STATUS_LABELS.items():
+            self.status_filter.addItem(label, status_id.value)
         self.status_filter.currentIndexChanged.connect(self.refresh_diary)
         top_bar.addWidget(self.status_filter)
 
@@ -412,7 +404,7 @@ class DiaryView(QWidget):
         self._clear_list()
 
         self.worker = ApiWorker(get_user_diary, status_id)
-        self.worker.finished.connect(self._render_entries)
+        self.worker.succeeded.connect(self._render_entries)
         self.worker.error.connect(self._on_error)
         self.worker.start()
 

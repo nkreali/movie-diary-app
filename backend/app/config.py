@@ -2,8 +2,8 @@
 Конфигурация приложения на основе `pydantic-settings`.
 
 Все значения по умолчанию в `Settings` — заглушки для локальной разработки
-и могут быть переопределены через переменные окружения или файл `.env`
-(расположен в корне проекта: `ROOT_DIR / ".env"`). 
+и могут быть переопределены через переменные окружения или файл `../.env`
+на уровень выше корня репозитория.
 В продакшене реальные значения (`SECRET_KEY`, `TMDB_API_KEY`, пароли БД и т.п.) 
 задаются только через `.env` или переменные окружения и не храниться в коде.
 
@@ -13,8 +13,7 @@
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Корень проекта
-ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):

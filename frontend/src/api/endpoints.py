@@ -52,12 +52,15 @@ def create_diary_entry(entry_payload: Dict[str, Any]) -> Dict[str, Any]:
     """Создаёт новую запись дневника через хранимую процедуру бэкенда."""
     return api_client.post("/diary", json=entry_payload)
 
-def update_diary_entry(entry_id: int, status_id: int, start_date: Optional[str], end_date: Optional[str]) -> Dict[str, Any]:
-    """Обновляет статус и даты существующей записи дневника."""
-    return api_client.put(
-        f"/diary/{entry_id}",
-        json={"status_id": status_id, "start_date": start_date, "end_date": end_date}
-    )
+def update_diary_entry(
+    entry_id: int, status_id: int, start_date: Optional[str], end_date: Optional[str],
+    review: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Обновляет сеанс и, если передан, заменяет отзыв в той же транзакции."""
+    payload = {"status_id": status_id, "start_date": start_date, "end_date": end_date}
+    if review is not None:
+        payload["review"] = review
+    return api_client.put(f"/diary/{entry_id}", json=payload)
 
 def delete_diary_entry(entry_id: int) -> None:
     """Удаляет запись дневника по её идентификатору."""

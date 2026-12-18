@@ -13,12 +13,27 @@
 from datetime import date
 from typing import Optional, List
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 from app.models.media import Media, MediaType, Genre, MediaGenre
-from app.models.diary import DiaryEntry, WatchStatus
-from app.schemas.diary import DiaryEntryCreate, DiaryEntryRead
+from app.models.diary import DiaryEntry
+from app.schemas.diary import DiaryEntryCreate
 from app.services.tmdb_client import tmdb_client
+
+
+def parse_tmdb_date(value: Optional[str]) -> Optional[date]:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    value = value.strip()
+    if len(value) == 4:
+        value += "-01-01"
+    elif len(value) == 7:
+        value += "-01"
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
 
 
 class DiaryService:
@@ -47,31 +62,30 @@ class DiaryService:
             title = details.get("title") or "Без названия"
             orig_title = details.get("original_title")
             rel_date_str = details.get("release_date")
-            rel_date = date.fromisoformat(rel_date_str) if rel_date_str else None
             duration = details.get("runtime")
         else:
             details = await tmdb_client.get_tv_details(tmdb_id)
             title = details.get("name") or "Без названия"
             orig_title = details.get("original_name")
             rel_date_str = details.get("first_air_date")
-            rel_date = date.fromisoformat(rel_date_str) if rel_date_str else None
             # Для сериала берем среднюю длительность серии или дефолтные 45 минут
             ep_times = details.get("episode_run_time") or []
             duration = ep_times[0] if ep_times else 45
 
         # 3. Сохраняем в таблицу media
-        new_media = Media(
+        create_media = insert(Media).values(
             tmdb_id=tmdb_id,
             media_type_id=media_type_row.media_type_id,
             title=title,
             original_title=orig_title,
-            release_date=rel_date,
+            release_date=parse_tmdb_date(rel_date_str),
             duration_minutes=duration if duration and duration > 0 else None,
             overview=details.get("overview"),
             poster_path=details.get("poster_path")
-        )
-        db.add(new_media)
-        await db.flush()  # Получаем сгенерированный media_id
+        ).on_conflict_do_nothing(constraint="uq_media_tmdb_type").returning(Media)
+        new_media = (await db.execute(create_media)).scalar_one_or_none()
+        if new_media is None:
+            return (await db.execute(stmt)).scalar_one()
 
         # 4. Привязываем жанры через таблицу media_genres
         raw_genres = details.get("genres", [])
@@ -83,8 +97,7 @@ class DiaryService:
                 link = MediaGenre(media_id=new_media.media_id, genre_id=genre_row.genre_id)
                 db.add(link)
 
-        await db.commit()
-        await db.refresh(new_media)
+        await db.flush()
         return new_media
 
     async def add_entry_via_procedure(
@@ -119,12 +132,7 @@ class DiaryService:
         }
 
         result = await db.execute(call_query, params)
-        await db.commit()
-
-        # Извлекаем INOUT параметр сгенерированного entry_id
-        row = result.fetchone()
-        created_entry_id = row[0] if row else None
-        return created_entry_id
+        return result.scalar_one()
 
     async def get_user_diary(
         self,

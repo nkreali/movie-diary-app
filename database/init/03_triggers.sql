@@ -6,7 +6,8 @@ RETURNS TRIGGER AS $$
 DECLARE
     v_max_order INT;
 BEGIN
-    -- Если номер просмотра не был передан явно или равен дефолтному 1 при наличии других записей
+    -- Сериализуем нумерацию только для этой пары пользователя и медиа.
+    PERFORM pg_advisory_xact_lock(NEW.user_id, NEW.media_id);
     SELECT COALESCE(MAX(view_order), 0)
     INTO v_max_order
     FROM diary_entries
@@ -71,7 +72,8 @@ DECLARE
 BEGIN
     SELECT status_id INTO v_status_id 
     FROM diary_entries 
-    WHERE entry_id = NEW.entry_id;
+    WHERE entry_id = NEW.entry_id
+    FOR SHARE;
 
     SELECT status_id INTO v_planned_status_id 
     FROM watch_statuses 
@@ -91,6 +93,23 @@ CREATE TRIGGER trg_validate_review_status
 BEFORE INSERT OR UPDATE ON reviews
 FOR EACH ROW
 EXECUTE FUNCTION fn_validate_review_status();
+
+CREATE OR REPLACE FUNCTION fn_remove_planned_review()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM watch_statuses
+               WHERE status_id = NEW.status_id AND status_name = 'Запланировано') THEN
+        DELETE FROM reviews WHERE entry_id = OLD.entry_id;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_remove_planned_review ON diary_entries;
+CREATE TRIGGER trg_remove_planned_review
+BEFORE UPDATE OF status_id ON diary_entries
+FOR EACH ROW WHEN (OLD.status_id IS DISTINCT FROM NEW.status_id)
+EXECUTE FUNCTION fn_remove_planned_review();
 
 
 -- 4. Триггер обновления метки updated_at при редактировании отзыва

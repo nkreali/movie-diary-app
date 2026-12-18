@@ -3,8 +3,6 @@ services:
     image: postgres:16-alpine
     container_name: movie_diary_postgres
     restart: unless-stopped
-    env_file:
-      - .env
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-diary_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-diary_secret_password}
