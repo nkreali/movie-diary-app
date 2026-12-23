@@ -46,6 +46,14 @@ QLineEdit:focus, QTextEdit:focus, QComboBox:focus {
     border: 1px solid #5865F2;
 }
 
+/* Отключённые поля дат должны выглядеть отключёнными, иначе видно
+   значение, которое на самом деле не участвует в фильтрации */
+QDateEdit:disabled {
+    color: #5A5A5A;
+    background-color: #1A1A1C;
+    border: 1px solid #2B2D30;
+}
+
 /* Кнопки действий */
 QPushButton {
     background-color: #5865F2;

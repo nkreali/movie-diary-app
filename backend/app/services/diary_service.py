@@ -108,13 +108,14 @@ class DiaryService:
         media = await self.get_or_create_media(db, entry_data.tmdb_id, entry_data.media_type)
 
         # Вызов хранимой процедуры sp_add_diary_entry
+        # CAST для DATE-параметров — явно задаём тип для psycopg v3 (иначе None вызывает AmbiguousParameter)
         call_query = text("""
             CALL sp_add_diary_entry(
                 :user_id,
                 :media_id,
                 :status_id,
-                :start_date,
-                :end_date,
+                CAST(:start_date AS DATE),
+                CAST(:end_date AS DATE),
                 :rating,
                 :review_text,
                 :entry_id

@@ -6,7 +6,6 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QLabel,
     QPushButton,
-    QDateEdit,
     QCheckBox,
     QScrollArea,
     QFrame,
@@ -18,6 +17,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QDate
 from src.api.endpoints import get_analytics
 from src.workers.task_runner import ApiWorker
+from src.components.clickable_date_edit import ClickableDateEdit
 
 
 class KpiCard(QFrame):
@@ -73,29 +73,37 @@ class AnalyticsView(QWidget):
         top_bar.addStretch()
 
         self.filter_enable_cb = QCheckBox("Фильтр по датам")
+        # Фильтр включён по умолчанию: период, который виден в полях ниже, — это
+        # ровно тот период, за который построены показатели на экране. Раньше
+        # выключенная галочка молча выбрасывала выбранные даты из запроса,
+        # поэтому экран показывал данные за всё время.
+        self.filter_enable_cb.setChecked(True)
         self.filter_enable_cb.stateChanged.connect(self._toggle_date_inputs)
         top_bar.addWidget(self.filter_enable_cb)
 
         top_bar.addWidget(QLabel("С:"))
-        self.from_date_edit = QDateEdit()
-        self.from_date_edit.setCalendarPopup(True)
+        self.from_date_edit = ClickableDateEdit()
         self.from_date_edit.setDate(QDate.currentDate().addMonths(-6))
-        self.from_date_edit.setEnabled(False)
         self.from_date_edit.setFixedHeight(32)
+        self.from_date_edit.dateChanged.connect(self._on_period_edited)
         top_bar.addWidget(self.from_date_edit)
 
         top_bar.addWidget(QLabel("По:"))
-        self.to_date_edit = QDateEdit()
-        self.to_date_edit.setCalendarPopup(True)
+        self.to_date_edit = ClickableDateEdit()
         self.to_date_edit.setDate(QDate.currentDate())
-        self.to_date_edit.setEnabled(False)
         self.to_date_edit.setFixedHeight(32)
+        self.to_date_edit.dateChanged.connect(self._on_period_edited)
         top_bar.addWidget(self.to_date_edit)
 
         apply_btn = QPushButton("Применить")
         apply_btn.setFixedHeight(32)
         apply_btn.clicked.connect(self.refresh_analytics)
         top_bar.addWidget(apply_btn)
+
+        # Подпись с периодом, за который реально построены показатели на экране.
+        self.period_label = QLabel()
+        self.period_label.setStyleSheet("color: #949BA4; font-size: 12px;")
+        top_bar.addWidget(self.period_label)
 
         main_layout.addLayout(top_bar)
 
@@ -178,10 +186,35 @@ class AnalyticsView(QWidget):
         scroll.setWidget(content_widget)
         main_layout.addWidget(scroll)
 
-    def _toggle_date_inputs(self):
+        # Приводим поля дат и подпись периода в согласованное состояние.
+        self._toggle_date_inputs()
+
+    def _toggle_date_inputs(self, *_args):
+        """Включает/выключает поля дат вместе с фильтром и обновляет подпись периода."""
         enabled = self.filter_enable_cb.isChecked()
         self.from_date_edit.setEnabled(enabled)
         self.to_date_edit.setEnabled(enabled)
+        self._update_period_caption()
+
+    def _on_period_edited(self, _date=None):
+        """Любая правка даты означает, что выбранный период нужно применить."""
+        if not self.filter_enable_cb.isChecked():
+            # setChecked вызовет _toggle_date_inputs и включит поля дат
+            self.filter_enable_cb.setChecked(True)
+        else:
+            self._update_period_caption()
+
+    def _update_period_caption(self):
+        """Показывает, за какой период показаны данные: за выбранный или за всё время."""
+        if self.filter_enable_cb.isChecked():
+            self.period_label.setText(
+                "Период: {} — {}".format(
+                    self.from_date_edit.date().toString("dd.MM.yyyy"),
+                    self.to_date_edit.date().toString("dd.MM.yyyy"),
+                )
+            )
+        else:
+            self.period_label.setText("Период: всё время")
 
     def refresh_analytics(self):
         """Запуск фонового запроса к эндпоинту аналитики."""
@@ -191,12 +224,20 @@ class AnalyticsView(QWidget):
             from_d = self.from_date_edit.date().toString("yyyy-MM-dd")
             to_d = self.to_date_edit.date().toString("yyyy-MM-dd")
 
+        self._update_period_caption()
         self.worker = ApiWorker(get_analytics, from_d, to_d)
         self.worker.succeeded.connect(self._render_analytics)
         self.worker.error.connect(self._on_error)
         self.worker.start()
 
     def _render_analytics(self, data: Dict[str, Any]):
+        # Запросы идут в отдельных потоках: ответ на более старый запрос мог
+        # прийти позже свежего и перетереть отфильтрованные данные данными
+        # за всё время. Рисуем только ответ текущего (последнего) запроса.
+        sender = self.sender()
+        if sender is not None and sender is not self.worker:
+            return
+
         summary = data.get("summary", {})
         top_genres = data.get("top_genres", [])
         ratings = data.get("rating_distribution", [])

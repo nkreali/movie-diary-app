@@ -6,7 +6,6 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QComboBox,
-    QDateEdit,
     QTextEdit,
     QPushButton,
     QMessageBox,
@@ -16,6 +15,7 @@ from PyQt6.QtCore import Qt, QDate
 from src.api.endpoints import create_diary_entry
 from src.watch_status import STATUS_LABELS, WatchStatus
 from src.workers.task_runner import ApiWorker
+from src.components.clickable_date_edit import ClickableDateEdit
 
 
 class EntryDialog(QDialog):
@@ -66,8 +66,7 @@ class EntryDialog(QDialog):
         # Дата начала
         start_vbox = QVBoxLayout()
         start_vbox.addWidget(QLabel("Дата начала:"))
-        self.start_date_edit = QDateEdit()
-        self.start_date_edit.setCalendarPopup(True)
+        self.start_date_edit = ClickableDateEdit()
         self.start_date_edit.setDate(QDate.currentDate())
         self.start_date_edit.setFixedHeight(34)
         start_vbox.addWidget(self.start_date_edit)
@@ -76,8 +75,7 @@ class EntryDialog(QDialog):
         # Дата окончания
         end_vbox = QVBoxLayout()
         end_vbox.addWidget(QLabel("Дата окончания:"))
-        self.end_date_edit = QDateEdit()
-        self.end_date_edit.setCalendarPopup(True)
+        self.end_date_edit = ClickableDateEdit()
         self.end_date_edit.setDate(QDate.currentDate())
         self.end_date_edit.setFixedHeight(34)
         end_vbox.addWidget(self.end_date_edit)
@@ -144,6 +142,11 @@ class EntryDialog(QDialog):
             self.end_date_edit.setEnabled(True)
             self.rating_combo.setEnabled(True)
             self.review_input.setEnabled(True)
+
+        # Визуальное затемнение отключённых полей дат
+        gray_style = "QDateEdit:disabled { color: #5A5A5A; background-color: #1A1A1C; }"
+        self.start_date_edit.setStyleSheet(gray_style)
+        self.end_date_edit.setStyleSheet(gray_style)
 
     def _validate_dates(self, status_id: int) -> bool:
         """Проверка логической корректности указанных дат."""

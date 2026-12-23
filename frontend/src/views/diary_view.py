@@ -11,7 +11,6 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QDialog,
     QTextEdit,
-    QDateEdit
 )
 from PyQt6.QtCore import Qt, QDate
 from PyQt6.QtGui import QPixmap
@@ -19,6 +18,7 @@ from src.api.endpoints import get_user_diary, delete_diary_entry, update_diary_e
 from src.watch_status import STATUS_LABELS, WatchStatus
 from src.workers.task_runner import ApiWorker
 from src.workers.image_loader import ImageLoaderWorker
+from src.components.clickable_date_edit import ClickableDateEdit
 
 
 class EditDiaryEntryDialog(QDialog):
@@ -66,8 +66,7 @@ class EditDiaryEntryDialog(QDialog):
         # Дата начала
         start_vbox = QVBoxLayout()
         start_vbox.addWidget(QLabel("Дата начала:"))
-        self.start_date_edit = QDateEdit()
-        self.start_date_edit.setCalendarPopup(True)
+        self.start_date_edit = ClickableDateEdit()
         self.start_date_edit.setFixedHeight(34)
         start_val = self.entry.get("start_date")
         self.start_date_edit.setDate(QDate.fromString(start_val, "yyyy-MM-dd") if start_val else QDate.currentDate())
@@ -77,8 +76,7 @@ class EditDiaryEntryDialog(QDialog):
         # Дата окончания
         end_vbox = QVBoxLayout()
         end_vbox.addWidget(QLabel("Дата окончания:"))
-        self.end_date_edit = QDateEdit()
-        self.end_date_edit.setCalendarPopup(True)
+        self.end_date_edit = ClickableDateEdit()
         self.end_date_edit.setFixedHeight(34)
         end_val = self.entry.get("end_date")
         self.end_date_edit.setDate(QDate.fromString(end_val, "yyyy-MM-dd") if end_val else QDate.currentDate())
@@ -146,6 +144,11 @@ class EditDiaryEntryDialog(QDialog):
             self.end_date_edit.setEnabled(True)
             self.rating_combo.setEnabled(True)
             self.text_input.setEnabled(True)
+
+        # Визуальное затемнение отключённых полей дат
+        gray_style = "QDateEdit:disabled { color: #5A5A5A; background-color: #1A1A1C; }"
+        self.start_date_edit.setStyleSheet(gray_style)
+        self.end_date_edit.setStyleSheet(gray_style)
 
     def _validate_dates(self, status_id: int) -> bool:
         start = self.start_date_edit.date()
